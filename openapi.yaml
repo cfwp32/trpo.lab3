@@ -1,0 +1,62 @@
+openapi: 3.0.3
+info:
+  title: TRPO Lab 4 API
+  description: API проверки степени двойки с middleware 403 и 429
+  version: 1.0.0
+servers:
+  - url: http://localhost:18080
+paths:
+  /power-of-two:
+    get:
+      summary: Проверка числа на степень двойки
+      parameters:
+        - name: n
+          in: query
+          required: true
+          description: Беззнаковое целое число
+          schema:
+            type: integer
+            format: uint64
+            minimum: 0
+        - name: X-API-Key
+          in: header
+          required: true
+          description: API-ключ администратора (admin-secret-key-12345)
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  input:
+                    type: integer
+                  result:
+                    oneOf:
+                      - type: integer
+                      - type: string
+                  message:
+                    type: string
+        '400':
+          description: Ошибка валидации параметра
+          content:
+            text/plain:
+              schema:
+                type: string
+        '403':
+          description: Доступ запрещен
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "403 FORBIDDEN: Access denied. Admin API key required."
+        '429':
+          description: Слишком много запросов
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "429 TOO MANY REQUESTS: Rate limit exceeded. Try again later."

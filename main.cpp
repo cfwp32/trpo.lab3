@@ -1,5 +1,52 @@
-#include "crow.h"
+#include "crow_all.h"
 #include <string>
+#include <unordered_map>
+#include <chrono>
+#include <mutex>
+
+std::mutex rate_mutex;
+std::unordered_map<std::string, std::pair<int, std::chrono::steady_clock::time_point>> request_counts;
+const int MAX_REQUESTS_PER_MINUTE = 5;
+
+struct RateLimitMiddleware {
+    struct context {};
+
+    void before_handle(crow::request& req, crow::response& res, context& ctx) {
+        std::lock_guard<std::mutex> lock(rate_mutex);
+        std::string ip = req.remote_ip_address;
+        auto now = std::chrono::steady_clock::now();
+
+        auto& entry = request_counts[ip];
+        if (entry.first == 0 || now - entry.second > std::chrono::minutes(1)) {
+            entry.first = 0;
+            entry.second = now;
+        }
+
+        entry.first++;
+        if (entry.first > MAX_REQUESTS_PER_MINUTE) {
+            res.code = 429;
+            res.body = "429 TOO MANY REQUESTS: Rate limit exceeded. Try again later.";
+            res.end();
+        }
+    }
+
+    void after_handle(crow::request& req, crow::response& res, context& ctx) {}
+};
+
+struct ForbiddenMiddleware {
+    struct context {};
+
+    void before_handle(crow::request& req, crow::response& res, context& ctx) {
+        auto key = req.get_header_value("X-API-Key");
+        if (key != "admin-secret-key-12345") {
+            res.code = 403;
+            res.body = "403 FORBIDDEN: Access denied. Admin API key required.";
+            res.end();
+        }
+    }
+
+    void after_handle(crow::request& req, crow::response& res, context& ctx) {}
+};
 
 int power_of_two_exponent(unsigned long long n) {
     if (n == 0) return -1;
@@ -12,7 +59,7 @@ int power_of_two_exponent(unsigned long long n) {
 }
 
 int main() {
-    crow::SimpleApp app;
+    crow::App<ForbiddenMiddleware, RateLimitMiddleware> app;
 
     CROW_ROUTE(app, "/power-of-two")
     ([](const crow::request& req) {
@@ -42,6 +89,7 @@ int main() {
         } else {
             res["result"] = "не является степенью двойки";
         }
+
         return crow::response(res);
     });
 
