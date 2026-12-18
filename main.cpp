@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "crow_all.h"
 #include <string>
 #include <unordered_map>
@@ -93,5 +94,9 @@ int main() {
         return crow::response(res);
     });
 
-    app.port(18080).multithreaded().run();
+    int port = 18080;
+if (const char* env_port = std::getenv("PORT")) {
+    port = std::atoi(env_port);
+}
+app.port(port).multithreaded().run();
 }
